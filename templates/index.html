@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Student Mark Prediction</title>
+    <style>
+        body { font-family: Arial; background-color: #f6f9ff; text-align: center; }
+        .form-box { background: white; padding: 25px; border-radius: 10px; width: 400px; margin: 40px auto; box-shadow: 0 0 10px #ccc; }
+        .result { font-weight: bold; margin-top: 15px; }
+        .suggestion-box { background: #e7f4ff; border-radius: 10px; padding: 15px; margin: 20px auto; width: 400px; white-space: pre-line; display: none; transition: all 0.3s ease; }
+        button { background: #007bff; color: white; border: none; padding: 10px 20px; border-radius: 6px; cursor: pointer; margin-top: 10px; }
+        button:hover { background: #0056b3; }
+        input { padding: 8px; width: 90%; margin: 8px 0; border: 1px solid #ccc; border-radius: 5px; }
+        table { margin: 10px auto; border-collapse: collapse; width: 80%; }
+        td { padding: 5px; border-bottom: 1px solid #ddd; }
+    </style>
+</head>
+<body>
+    <div class="form-box">
+        <h2>🎓 Student Mark Prediction</h2>
+        <form method="POST" id="predictForm">
+            <label>Attendance (%)</label><br>
+            <input type="number" step="0.1" name="attendance" required><br>
+            
+            <label>Previous Exam Mark (out of 50)</label><br>
+            <input type="number" step="0.1" name="previous_mark" required><br>
+            
+            <label>Study Hours (per day)</label><br>
+            <input type="number" step="0.1" name="study_hours" required><br>
+            
+            <button type="submit">Predict</button>
+
+            {% if result %}
+                <div class="result" style="color:{{ result.color }}">
+                    {{ result.status }}
+                </div>
+
+                {% if result.status.startswith('Fail') %}
+                    <button type="button" id="suggestBtn">Improvement Suggestion</button>
+                    <script>
+                        var resultData = {
+                            attendance: {{ result.attendance }},
+                            previous_mark: {{ result.previous_mark }},
+                            study_hours: {{ result.study_hours }}
+                        };
+                    </script>
+                {% endif %}
+            {% endif %}
+        </form>
+    </div>
+
+    <div class="suggestion-box" id="suggestBox">
+        <h3>📈 Improvement Suggestion</h3>
+        <p id="suggestText"></p>
+        <table id="improveTable"></table>
+    </div>
+
+    <script>
+        const suggestBtn = document.getElementById("suggestBtn");
+        const suggestBox = document.getElementById("suggestBox");
+        const suggestText = document.getElementById("suggestText");
+        const improveTable = document.getElementById("improveTable");
+
+        if (suggestBtn) {
+            suggestBtn.addEventListener("click", async () => {
+                const response = await fetch("/suggestion", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify(resultData)
+                });
+
+                const data = await response.json();
+                suggestText.textContent = data.suggestion;
+
+                if (data.improved && Object.keys(data.improved).length > 0) {
+                    improveTable.innerHTML = `
+                        <tr><td><b>Attendance</b></td><td>${data.improved.attendance || "-"}%</td></tr>
+                        <tr><td><b>Study Hours</b></td><td>${data.improved.study_hours || "-"} hrs/day</td></tr>
+                        <tr><td><b>Previous Mark</b></td><td>${data.improved.previous_mark || "-"} / 50</td></tr>
+                    `;
+                } else {
+                    improveTable.innerHTML = "";
+                }
+
+                suggestBox.style.display = "block";
+            });
+        }
+    </script>
+</body>
+</html>
